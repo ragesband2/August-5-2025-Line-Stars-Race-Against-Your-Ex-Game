@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Line Stars: Race Against Your Ex</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            color: white;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            padding: 15px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.3);
+            border-bottom: 2px solid #e94560;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            color: #f5f5f5;
+            text-shadow: 0 0 10px #e94560;
+            margin-bottom: 5px;
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-around;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            font-size: 1.2rem;
+        }
+
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .life {
+            color: #e94560;
+            font-weight: bold;
+        }
+
+        main {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #gameCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .star {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background: #ffd700;
+            clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+            cursor: pointer;
+            transition: all 0.3s;
+            z-index: 10;
+        }
+
+        .star:hover {
+            transform: scale(1.3);
+            filter: drop-shadow(0 0 15px #ffd700);
+            animation: starPulse 0.5s infinite alternate;
+        }
+
+        @keyframes starPulse {
+            from { 
+                transform: scale(1.3);
+                filter: drop-shadow(0 0 15px #ffd700);
+            }
+            to { 
+                transform: scale(1.5);
+                filter: drop-shadow(0 0 25px #ffd700, 0 0 35px #ff8c00);
+            }
+        }
+
+        .star.connected {
+            background: #00ff00;
+            animation: pulse 0.5s infinite alternate;
+        }
+
+        .star.ex-connected {
+            background: #ff0000;
+            animation: pulse 0.5s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.2); }
+        }
+
+        .finish-line {
+            position: absolute;
+            width: 100px;
+            height: 10px;
+            background: repeating-linear-gradient(45deg, #000, #000 10px, #fff 10px, #fff 20px);
+            right: 50px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 5;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+
+        .finish-line:hover {
+            transform: translateY(-50%) scale(1.1);
+            box-shadow: 0 0 20px #fff, 0 0 40px #fff;
+            animation: finishPulse 0.5s infinite alternate;
+            border-color: #00ff00;
+        }
+
+        @keyframes finishPulse {
+            from { 
+                transform: translateY(-50%) scale(1.1);
+                box-shadow: 0 0 20px #fff, 0 0 40px #fff;
+            }
+            to { 
+                transform: translateY(-50%) scale(1.2);
+                box-shadow: 0 0 30px #fff, 0 0 60px #fff, 0 0 80px #00ff00;
+            }
+        }
+
+        .player-line, .ex-line {
+            position: absolute;
+            height: 4px;
+            transform-origin: left center;
+            z-index: 5;
+        }
+
+        .player-line {
+            background: #00ff00;
+            box-shadow: 0 0 10px #00ff00;
+        }
+
+        .ex-line {
+            background: #ff0000;
+            box-shadow: 0 0 10px #ff0000;
+        }
+
+        .firework {
+            position: absolute;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            animation: explode 1s forwards;
+        }
+
+        @keyframes explode {
+            0% {
+                transform: translate(0, 0);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(var(--x), var(--y));
+                opacity: 0;
+            }
+        }
+
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #f0f;
+            animation: confettiFall 3s linear forwards;
+        }
+
+        @keyframes confettiFall {
+            0% {
+                transform: translateY(-100px) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(100vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+
+        .firecracker {
+            position: absolute;
+            width: 4px;
+            height: 30px;
+            background: linear-gradient(to bottom, #ff0, #f00);
+            animation: firecrackerLaunch 1s forwards;
+        }
+
+        @keyframes firecrackerLaunch {
+            0% {
+                transform: translateY(0);
+                opacity: 1;
+            }
+            50% {
+                transform: translateY(-50px);
+            }
+            100% {
+                transform: translateY(-100px);
+                opacity: 0;
+            }
+        }
+
+        .message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px 40px;
+            border-radius: 10px;
+            font-size: 1.5rem;
+            text-align: center;
+            z-index: 100;
+            display: none;
+        }
+
+        .message.show {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .ai-voice {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 15px;
+            border-radius: 20px;
+            max-width: 300px;
+            z-index: 20;
+            display: none;
+            border: 2px solid #e94560;
+        }
+
+        .ai-voice.show {
+            display: block;
+            animation: slideIn 0.5s;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(-100%); }
+            to { transform: translateX(0); }
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 20;
+        }
+
+        button {
+            background: #e94560;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            background: #c13651;
+            transform: scale(1.05);
+        }
+
+        .start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+        }
+
+        .start-screen h2 {
+            font-size: 2rem;
+            margin-bottom: 20px;
+            color: #e94560;
+        }
+
+        .start-screen p {
+            font-size: 1.2rem;
+            margin-bottom: 30px;
+            text-align: center;
+            max-width: 600px;
+        }
+
+        .star-effect {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,215,0,0.8) 0%, rgba(255,215,0,0) 70%);
+            pointer-events: none;
+            animation: starGlow 0.6s forwards;
+            z-index: 8;
+        }
+
+        @keyframes starGlow {
+            0% {
+                transform: translate(-50%, -50%) scale(0);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(3);
+                opacity: 0;
+            }
+        }
+
+        .finish-hint {
+            position: absolute;
+            right: 160px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            color: #00ff00;
+            z-index: 15;
+            display: none;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .progress-bar {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            height: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 5px;
+            overflow: hidden;
+            z-index: 15;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #e94560, #ff6b6b);
+            width: 0%;
+            transition: width 0.5s;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Line Stars: Race Against Your Ex</h1>
+        <div class="game-info">
+            <div class="info-item">
+                <span>Level:</span>
+                <span id="level">1</span>
+            </div>
+            <div class="info-item">
+                <span>Lives:</span>
+                <span id="lives" class="life">3</span>
+            </div>
+            <div class="info-item">
+                <span>Score:</span>
+                <span id="score">0</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div id="gameCanvas"></div>
+        <div class="finish-line" id="finishLine"></div>
+        <div class="finish-hint" id="finishHint">Click to finish! (Anytime!)</div>
+        
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+        
+        <div id="message" class="message"></div>
+        <div id="aiVoice" class="ai-voice"></div>
+        
+        <div class="controls">
+            <button id="startBtn">Start Game</button>
+            <button id="restartBtn">Restart Level</button>
+            <button id="soundBtn">Sound: ON</button>
+        </div>
+        
+        <div id="startScreen" class="start-screen">
+            <h2>Line Stars: Race Against Your Ex</h2>
+            <p>Connect the stars by hovering over them to create a path to the finish line. You can click the finish line anytime to level up - no need to connect all stars! Race against your ex to see who can level up first! If your ex wins, you lose a life. Reach level 100 to win the game!</p>
+            <button id="playBtn">Play Now</button>
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Game variables
+            const gameCanvas = document.getElementById('gameCanvas');
+            const levelDisplay = document.getElementById('level');
+            const livesDisplay = document.getElementById('lives');
+            const scoreDisplay = document.getElementById('score');
+            const messageDisplay = document.getElementById('message');
+            const aiVoiceDisplay = document.getElementById('aiVoice');
+            const startScreen = document.getElementById('startScreen');
+            const finishLine = document.getElementById('finishLine');
+            const finishHint = document.getElementById('finishHint');
+            const progressFill = document.getElementById('progressFill');
+            
+            const startBtn = document.getElementById('startBtn');
+            const restartBtn = document.getElementById('restartBtn');
+            const soundBtn = document.getElementById('soundBtn');
+            const playBtn = document.getElementById('playBtn');
+            
+            let level = 1;
+            let lives = 3;
+            let score = 0;
+            let soundEnabled = true;
+            let gameActive = false;
+            let playerStars = [];
+            let exStars = [];
+            let playerLines = [];
+            let exLines = [];
+            let playerPath = [];
+            let exPath = [];
+            let exInterval;
+            let totalStars = 0;
+            
+            // Game sounds (simulated with visual feedback)
+            const playSound = (soundName) => {
+                if (!soundEnabled) return;
+                
+                aiVoiceDisplay.textContent = getSoundText(soundName);
+                aiVoiceDisplay.classList.add('show');
+                
+                setTimeout(() => {
+                    aiVoiceDisplay.classList.remove('show');
+                }, 2000);
+            };
+            
+            const getSoundText = (soundName) => {
+                const sounds = {
+                    'start': "Game started! Connect the stars quickly!",
+                    'levelUp': "Level up! You're doing great!",
+                    'loseLife': "Oh no! Your ex won this round. Try again!",
+                    'gameOver': "Game over! Better luck next time!",
+                    'win': "Congratulations! You won against your ex!",
+                    'connect': "Star connected! Keep going!",
+                    'exConnect': "Your ex connected a star! Hurry up!",
+                    'hover': "Nice! Hover over more stars!",
+                    'finishHover': "Click the finish line anytime to level up!",
+                    'finish': "You reached the finish line! Great job!",
+                    'anytime': "You can click the finish line anytime to level up!",
+                    'progress': "You're making great progress!"
+                };
+                return sounds[soundName] || "";
+            };
+            
+            // Initialize game
+            const initGame = () => {
+                gameCanvas.innerHTML = '';
+                playerStars = [];
+                exStars = [];
+                playerLines = [];
+                exLines = [];
+                playerPath = [];
+                exPath = [];
+                totalStars = 0;
+                progressFill.style.width = '0%';
+                
+                createStars();
+                
+                if (exInterval) clearInterval(exInterval);
+                exInterval = setInterval(moveEx, 1000 - (level * 8)); // Ex gets faster as levels increase
+                
+                gameActive = true;
+                playSound('start');
+                
+                // Show hint that player can finish anytime
+                setTimeout(() => {
+                    if (gameActive) {
+                        playSound('anytime');
+                    }
+                }, 3000);
+            };
+            
+            // Create stars for the level
+            const createStars = () => {
+                const starCount = Math.min(5 + Math.floor(level / 10), 15); // More stars as levels increase
+                totalStars = starCount + 2; // Including player and ex starting stars
+                const canvasRect = gameCanvas.getBoundingClientRect();
+                
+                // Create starting star for player
+                const playerStart = createStar(50, canvasRect.height / 2, 'player');
+                playerStars.push(playerStart);
+                playerPath.push(playerStart);
+                
+                // Create starting star for ex
+                const exStart = createStar(50, canvasRect.height / 2 + 50, 'ex');
+                exStars.push(exStart);
+                exPath.push(exStart);
+                
+                // Create intermediate stars
+                for (let i = 0; i < starCount; i++) {
+                    const x = 100 + (i * (canvasRect.width - 200) / (starCount + 1));
+                    const y = 100 + Math.random() * (canvasRect.height - 200);
+                    
+                    const star = createStar(x, y, 'neutral');
+                    playerStars.push(star);
+                    exStars.push(star);
+                }
+            };
+            
+            // Create a single star
+            const createStar = (x, y, type) => {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = `${x}px`;
+                star.style.top = `${y}px`;
+                star.dataset.type = type;
+                star.dataset.connected = 'false';
+                
+                if (type === 'player') {
+                    star.classList.add('connected');
+                    star.dataset.connected = 'true';
+                } else if (type === 'ex') {
+                    star.classList.add('ex-connected');
+                    star.dataset.connected = 'true';
+                }
+                
+                // Add hover event for player
+                star.addEventListener('mouseenter', (e) => {
+                    if (gameActive && type !== 'ex') {
+                        createStarEffect(e.pageX, e.pageY);
+                        playSound('hover');
+                        
+                        if (star.dataset.connected === 'false') {
+                            connectStar(star, 'player');
+                            updateProgress();
+                        }
+                    }
+                });
+                
+                gameCanvas.appendChild(star);
+                return star;
+            };
+            
+            // Create star hover effect
+            const createStarEffect = (x, y) => {
+                const effect = document.createElement('div');
+                effect.className = 'star-effect';
+                effect.style.left = `${x}px`;
+                effect.style.top = `${y}px`;
+                
+                document.body.appendChild(effect);
+                
+                setTimeout(() => {
+                    effect.remove();
+                }, 600);
+            };
+            
+            // Update progress bar
+            const updateProgress = () => {
+                const connectedStars = playerPath.length;
+                const progressPercent = Math.min((connectedStars / totalStars) * 100, 100);
+                progressFill.style.width = `${progressPercent}%`;
+                
+                if (connectedStars > 0 && connectedStars % 3 === 0) {
+                    playSound('progress');
+                }
+            };
+            
+            // Connect star for player or ex
+            const connectStar = (star, playerType) => {
+                if (star.dataset.connected === 'true') return;
+                
+                star.dataset.connected = 'true';
+                
+                if (playerType === 'player') {
+                    star.classList.add('connected');
+                    playerPath.push(star);
+                    
+                    // Draw line
+                    if (playerPath.length > 1) {
+                        drawLine(playerPath[playerPath.length - 2], star, 'player');
+                    }
+                    
+                    playSound('connect');
+                } else {
+                    star.classList.add('ex-connected');
+                    exPath.push(star);
+                    
+                    // Draw line
+                    if (exPath.length > 1) {
+                        drawLine(exPath[exPath.length - 2], star, 'ex');
+                    }
+                    
+                    playSound('exConnect');
+                }
+            };
+            
+            // Draw line between two stars
+            const drawLine = (star1, star2, playerType) => {
+                const line = document.createElement('div');
+                line.className = playerType === 'player' ? 'player-line' : 'ex-line';
+                
+                const x1 = parseFloat(star1.style.left) + 15;
+                const y1 = parseFloat(star1.style.top) + 15;
+                const x2 = parseFloat(star2.style.left) + 15;
+                const y2 = parseFloat(star2.style.top) + 15;
+                
+                const length = Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2));
+                const angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+                
+                line.style.width = `${length}px`;
+                line.style.left = `${x1}px`;
+                line.style.top = `${y1}px`;
+                line.style.transform = `rotate(${angle}deg)`;
+                
+                gameCanvas.appendChild(line);
+                
+                if (playerType === 'player') {
+                    playerLines.push(line);
+                } else {
+                    exLines.push(line);
+                }
+            };
+            
+            // Move ex (AI)
+            const moveEx = () => {
+                if (!gameActive) return;
+                
+                // Find the closest unconnected star to the last ex star
+                const lastExStar = exPath[exPath.length - 1];
+                const lastExX = parseFloat(lastExStar.style.left);
+                const lastExY = parseFloat(lastExStar.style.top);
+                
+                let closestStar = null;
+                let closestDistance = Infinity;
+                
+                exStars.forEach(star => {
+                    if (star.dataset.connected === 'true') return;
+                    
+                    const starX = parseFloat(star.style.left);
+                    const starY = parseFloat(star.style.top);
+                    const distance = Math.sqrt(Math.pow(starX - lastExX, 2) + Math.pow(starY - lastExY, 2));
+                    
+                    if (distance < closestDistance) {
+                        closestDistance = distance;
+                        closestStar = star;
+                    }
+                });
+                
+                if (closestStar) {
+                    connectStar(closestStar, 'ex');
+                }
+            };
+            
+            // Player finishes the level
+            const playerFinishes = () => {
+                gameActive = false;
+                clearInterval(exInterval);
+                
+                score += level * 10;
+                scoreDisplay.textContent = score;
+                
+                showMessage("You reached the finish line!", 2000);
+                playSound('finish');
+                
+                createFireworks();
+                createConfetti();
+                createFirecrackers();
+                
+                setTimeout(() => {
+                    level++;
+                    levelDisplay.textContent = level;
+                    
+                    if (level > 100) {
+                        gameWon();
+                    } else {
+                        initGame();
+                    }
+                }, 3000);
+            };
+            
+            // Create fireworks effect
+            const createFireworks = () => {
+                const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff'];
+                
+                for (let i = 0; i < 100; i++) {
+                    setTimeout(() => {
+                        const firework = document.createElement('div');
+                        firework.className = 'firework';
+                        
+                        const x = Math.random() * window.innerWidth;
+                        const y = Math.random() * window.innerHeight / 2;
+                        
+                        firework.style.left = `${x}px`;
+                        firework.style.top = `${y}px`;
+                        firework.style.background = colors[Math.floor(Math.random() * colors.length)];
+                        
+                        const angle = Math.random() * Math.PI * 2;
+                        const distance = 50 + Math.random() * 150;
+                        firework.style.setProperty('--x', `${Math.cos(angle) * distance}px`);
+                        firework.style.setProperty('--y', `${Math.sin(angle) * distance}px`);
+                        
+                        document.body.appendChild(firework);
+                        
+                        setTimeout(() => {
+                            firework.remove();
+                        }, 1000);
+                    }, i * 20);
+                }
+            };
+            
+            // Create confetti effect
+            const createConfetti = () => {
+                const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#ff8c00', '#9400d3'];
+                
+                for (let i = 0; i < 200; i++) {
+                    setTimeout(() => {
+                        const confetti = document.createElement('div');
+                        confetti.className = 'confetti';
+                        
+                        const x = Math.random() * window.innerWidth;
+                        const y = -20;
+                        
+                        confetti.style.left = `${x}px`;
+                        confetti.style.top = `${y}px`;
+                        confetti.style.background = colors[Math.floor(Math.random() * colors.length)];
+                        confetti.style.width = `${5 + Math.random() * 10}px`;
+                        confetti.style.height = `${5 + Math.random() * 10}px`;
+                        confetti.style.clipPath = Math.random() > 0.5 ? 
+                            'polygon(50% 0%, 0% 100%, 100% 100%)' : 
+                            'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)';
+                        
+                        document.body.appendChild(confetti);
+                        
+                        setTimeout(() => {
+                            confetti.remove();
+                        }, 3000);
+                    }, i * 10);
+                }
+            };
+            
+            // Create firecracker effect
+            const createFirecrackers = () => {
+                for (let i = 0; i < 20; i++) {
+                    setTimeout(() => {
+                        const firecracker = document.createElement('div');
+                        firecracker.className = 'firecracker';
+                        
+                        const x = Math.random() * window.innerWidth;
+                        const y = window.innerHeight - 50;
+                        
+                        firecracker.style.left = `${x}px`;
+                        firecracker.style.top = `${y}px`;
+                        
+                        document.body.appendChild(firecracker);
+                        
+                        setTimeout(() => {
+                            firecracker.remove();
+                        }, 1000);
+                    }, i * 100);
+                }
+            };
+            
+            // Show message
+            const showMessage = (text, duration) => {
+                messageDisplay.textContent = text;
+                messageDisplay.classList.add('show');
+                
+                setTimeout(() => {
+                    messageDisplay.classList.remove('show');
+                }, duration);
+            };
+            
+            // Game over
+            const gameOver = () => {
+                showMessage("Game Over! Your ex won the game.", 5000);
+                playSound('gameOver');
+                
+                setTimeout(() => {
+                    level = 1;
+                    lives = 3;
+                    score = 0;
+                    levelDisplay.textContent = level;
+                    livesDisplay.textContent = lives;
+                    scoreDisplay.textContent = score;
+                    
+                    initGame();
+                }, 5000);
+            };
+            
+            // Game won
+            const gameWon = () => {
+                showMessage("Congratulations! You won against your ex and completed all levels!", 5000);
+                playSound('win');
+                
+                createFireworks();
+                createConfetti();
+                createFirecrackers();
+                
+                setTimeout(() => {
+                    level = 1;
+                    lives = 3;
+                    score = 0;
+                    levelDisplay.textContent = level;
+                    livesDisplay.textContent = lives;
+                    scoreDisplay.textContent = score;
+                    
+                    initGame();
+                }, 5000);
+            };
+            
+            // Event listeners
+            playBtn.addEventListener('click', () => {
+                startScreen.style.display = 'none';
+                initGame();
+            });
+            
+            startBtn.addEventListener('click', () => {
+                if (!gameActive) {
+                    initGame();
+                }
+            });
+            
+            restartBtn.addEventListener('click', () => {
+                clearInterval(exInterval);
+                initGame();
+            });
+            
+            soundBtn.addEventListener('click', () => {
+                soundEnabled = !soundEnabled;
+                soundBtn.textContent = `Sound: ${soundEnabled ? 'ON' : 'OFF'}`;
+            });
+            
+            // Finish line click event
+            finishLine.addEventListener('click', () => {
+                if (gameActive) {
+                    playSound('finishHover');
+                    playerFinishes();
+                }
+            });
+            
+            // Always show finish hint
+            finishHint.style.display = 'block';
+        });
+    </script>
+</body>
+</html>
